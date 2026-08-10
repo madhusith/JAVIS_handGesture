@@ -1,0 +1,6 @@
+{
+  "python.defaultInterpreterPath": "/Users/thanushikamadhusith/Projects/jarvis-gesture-control/venv/bin/python",
+  "python.analysis.extraPaths": [
+    "/Users/thanushikamadhusith/Projects/jarvis-gesture-control/venv/lib/python3.11/site-packages"
+  ]
+}
