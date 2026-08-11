@@ -114,12 +114,28 @@ def move_cursor(norm_x, norm_y, margin=0.12):
     pyautogui.moveTo(x * _screen_w, y * _screen_h)
 
 
+_mouse_down = False
+
+
 def mouse_down():
-    pyautogui.mouseDown()
+    global _mouse_down
+    if not _mouse_down:
+        pyautogui.mouseDown()
+        _mouse_down = True
 
 
 def mouse_up():
-    pyautogui.mouseUp()
+    global _mouse_down
+    if _mouse_down:
+        pyautogui.mouseUp()
+        _mouse_down = False
+
+
+def release_mouse():
+    global _mouse_down
+    if _mouse_down:
+        pyautogui.mouseUp()
+        _mouse_down = False
 
 
 def mouse_click():
