@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JAVIS v2.0.1 - Intelligent Assistant</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Share+Tech+Mono&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <!-- Main Style -->
+    <link rel="stylesheet" href="style.css">
+    <!-- MediaPipe Tasks Vision -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.8/tasks-vision.js" crossorigin="anonymous"></script>
+</head>
+<body>
+    <div class="hud-container">
+        
+        <!-- ================= TOP HEADER ================= -->
+        <header class="hud-header">
+            <div class="header-left">
+                <h1 class="logo-text">JAVIS <span class="version">v2.0.1</span></h1>
+                <p class="subtitle">INTELLIGENT ASSISTANT</p>
+            </div>
+            
+            <div class="header-center">
+                <div class="audio-wave-container">
+                    <canvas id="header-wave" width="300" height="30"></canvas>
+                    <span class="listening-status">Listening...</span>
+                </div>
+            </div>
+            
+            <div class="header-right">
+                <div class="clock-panel">
+                    <div id="hud-time" class="hud-time">10:42 PM</div>
+                    <div id="hud-date" class="hud-date">Sunday, 11 August 2024</div>
+                </div>
+                <button class="power-button" id="btn-shutdown">
+                    <div class="power-ring"></div>
+                    <div class="power-core"></div>
+                </button>
+            </div>
+        </header>
+
+        <!-- ================= MAIN LAYOUT GRID ================= -->
+        <main class="hud-main-grid">
+            
+            <!-- LEFT COLUMN: SYSTEM AND STATUS -->
+            <section class="hud-col left-col">
+                
+                <!-- SYSTEM OVERVIEW -->
+                <div class="hud-panel glass-panel">
+                    <div class="panel-header">
+                        <span class="panel-title">SYSTEM OVERVIEW</span>
+                        <span class="panel-accent-bar"></span>
+                    </div>
+                    <div class="panel-content system-gauges">
+                        <div class="gauge-container">
+                            <svg class="radial-gauge" viewBox="0 0 100 100">
+                                <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+                                <circle id="gauge-cpu" class="gauge-fill cpu-color" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+                            </svg>
+                            <span id="txt-cpu" class="gauge-val">0%</span>
+                            <span class="gauge-label">CPU</span>
+                        </div>
+                        <div class="gauge-container">
+                            <svg class="radial-gauge" viewBox="0 0 100 100">
+                                <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+                                <circle id="gauge-ram" class="gauge-fill ram-color" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+                            </svg>
+                            <span id="txt-ram" class="gauge-val">0%</span>
+                            <span class="gauge-label">RAM</span>
+                        </div>
+                        <div class="gauge-container">
+                            <svg class="radial-gauge" viewBox="0 0 100 100">
+                                <circle class="gauge-bg" cx="50" cy="50" r="40"></circle>
+                                <circle id="gauge-disk" class="gauge-fill disk-color" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+                            </svg>
+                            <span id="txt-disk" class="gauge-val">0%</span>
+                            <span class="gauge-label">DISK</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VOICE STATUS -->
+                <div class="hud-panel glass-panel">
+                    <div class="panel-header">
+                        <span class="panel-title">VOICE STATUS</span>
+                        <span class="panel-accent-bar"></span>
+                    </div>
+                    <div class="panel-content voice-content">
+                        <canvas id="voice-wave" width="220" height="50"></canvas>
+                        <div class="voice-indicator">
+                            <span class="pulse-dot green-dot"></span>
+                            <span class="status-lbl">Active</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ASSISTANT STATUS -->
+                <div class="hud-panel glass-panel">
+                    <div class="panel-header">
+                        <span class="panel-title">ASSISTANT STATUS</span>
+                        <span class="panel-accent-bar"></span>
+                    </div>
+                    <div class="panel-content assistant-circle-container">
+                        <div class="concentric-ring-container">
+                            <div class="concentric-ring ring-outer"></div>
+                            <div class="concentric-ring ring-middle"></div>
+                            <div class="concentric-ring ring-inner"></div>
+                            <div class="assistant-status-text">
+                                <span class="assistant-name">JAVIS</span>
+                                <span class="assistant-online">ONLINE</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- QUICK ACCESS -->
+                <div class="hud-panel glass-panel">
+                    <div class="panel-header">
+                        <span class="panel-title">QUICK ACCESS</span>
+                        <span class="panel-accent-bar"></span>
+                    </div>
+                    <div class="panel-content quick-access-list">
+                        <button class="access-btn" onclick="triggerQuickAccess('Browser')">
+                            <span class="btn-icon">🌐</span>
+                            <span class="btn-label">Browser</span>
+                        </button>
+                        <button class="access-btn" onclick="triggerQuickAccess('Code Editor')">
+                            <span class="btn-icon">💻</span>
+                            <span class="btn-label">Code Editor</span>
+                        </button>
+                        <button class="access-btn" onclick="triggerQuickAccess('Terminal')">
+                            <span class="btn-icon">⚙️</span>
+                            <span class="btn-label">Terminal</span>
+                        </button>
+                        <button class="access-btn" onclick="triggerQuickAccess('Notepad')">
+                            <span class="btn-icon">📝</span>
+                            <span class="btn-label">Notepad</span>
+                        </button>
+                        <button class="access-btn" onclick="triggerQuickAccess('Settings')">
+                            <span class="btn-icon">🔧</span>
+                            <span class="btn-label">Settings</span>
+                        </button>
+                    </div>
+                </div>
+
+            </section>
+            
+            <!-- CENTER COLUMN: LIVE CAMERA FEED & HAND TRACKING OVERLAY -->
+            <section class="hud-col center-col">
+                <div class="live-feed-panel glass-panel">
+                    <div class="panel-header">
+                        <span class="panel-title">LIVE FEED</span>
+                        <span class="panel-accent-bar"></span>
+                    </div>
+                    
+                    <div class="feed-container">
+                        <video id="webcam" autoplay playsinline></video>
+                        <canvas id="feed-canvas"></canvas>
+                        
+                        <!-- Overlay elements inside the live feed -->
+                        <div class="feed-overlay-top">
+                            <div class="gesture-mode-status">
+                                <span class="mode-lbl">GESTURE MODE</span>
+                                <span class="pulse-dot green-dot"></span>
+                                <span class="mode-val">ACTIVE</span>
+                            </div>
+                        </div>
+                        
+                        <div class="feed-overlay-bottom-left">
+                            <div class="feed-metrics">
+                                <div class="metric-block">
+                                    <span class="metric-label">CONFIDENCE</span>
+                                    <div class="circular-progress-mini">
+                                        <svg viewBox="0 0 36 36">
+                                            <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                            <path class="circle-fill" stroke-dasharray="98, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                        </svg>
+                                        <span class="metric-val">98%</span>
+                                    </div>
+                                </div>
+                                <div class="metric-block">
+                                    <span class="metric-label">LIGHT</span>
+                                    <span class="metric-val text-good">GOOD</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Scanlines overlay -->
+                        <div class="scanlines-feed"></div>
+                        <!-- Vignette glow overlay -->
+                        <div class="vignette-feed"></div>
+                        <!-- Corner brackets overlay -->
+                        <div class="corner-brackets-feed">
+                            <div class="corner top-left"></div>
+                            <div class="corner top-right"></div>
+                            <div class="corner bottom-left"></div>
+                            <div class="corner bottom-right"></div>
+                        </div>
+                        
+                        <div class="feed-overlay-tracking-text">
+                            TRACKING <span class="bar-ticker">IIIIIIIIII</span>
+                        </div>
+
+                        <!-- Virtual Keyboard Layer -->
+                        <div id="virtual-keyboard-container" class="virtual-keyboard hidden">
+                            <!-- Handled in JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- RIGHT COLUMN: GESTURE COMMAND LIST -->
+            <section class="hud-col right-col">
+                <div class="hud-panel glass-panel gesture-panel">
+                    <div class="panel-header">
+                        <span class="panel-title">GESTURE COMMANDS</span>
+                        <span class="panel-accent-bar"></span>
+                    </div>
+                    <div class="panel-content gesture-list">
+                        
+                        <div class="gesture-item" id="gesture-POINT">
+                            <div class="gesture-icon">
+                                <svg viewBox="0 0 24 24" class="hand-svg">
+                                    <path d="M9 22H15C16.1 22 17 21.1 17 20V12H19C20.1 12 21 11.1 21 10V8C21 6.9 20.1 6 19 6H17V3C17 1.9 16.1 1 15 1H9C7.9 1 7 1.9 7 3V20C7 21.1 7.9 22 9 22ZM9 3H15V6H9V3Z" fill="currentColor"/>
+                                </svg>
+                            </div>
+                            <div class="gesture-info">
+                                <span class="cmd-title">MOVE CURSOR</span>
+                                <span class="cmd-desc">Point index finger</span>
+                            </div>
+                        </div>
+                        
+                        <div class="gesture-item" id="gesture-PINCH">
+                            <div class="gesture-icon">
+                                <svg viewBox="0 0 24 24" class="hand-svg">
+                                    <path d="M9 10C8.4 10 8 10.4 8 11V15C8 16.7 9.3 18 11 18H14C14.6 18 15 17.6 15 17C15 16.4 14.6 16 14 16H11C10.4 16 10 15.6 10 15V12C10 11.4 9.6 11 9 11C9 10.4 9.6 10 9 10ZM12 2C6.5 2 2 6.5 2 12C2 17.5 6.5 22 12 22C17.5 22 22 17.5 22 12C22 6.5 17.5 2 12 2Z" fill="currentColor"/>
+                                </svg>
+                            </div>
+                            <div class="gesture-info">
+                                <span class="cmd-title">LEFT CLICK / DRAG</span>
+                                <span class="cmd-desc">Pinch (Thumb + Index)</span>
+                            </div>
+                        </div>
+
+                        <div class="gesture-item" id="gesture-PINCH_MIDDLE">
+                            <div class="gesture-icon">
+                                <svg viewBox="0 0 24 24" class="hand-svg">
+                                    <path d="M12 2C6.5 2 2 6.5 2 12C2 17.5 6.5 22 12 22C17.5 22 22 17.5 22 12C22 6.5 17.5 2 12 2ZM11 15C11 15.6 10.6 16 10 16H9C7.3 16 6 14.7 6 13V10C6 9.4 6.4 9 7 9C7.6 9 8 9.4 8 10V13C8 13.6 8.4 14 9 14H10C10.6 14 11 14.4 11 15Z" fill="currentColor"/>
+                                </svg>
+                            </div>
+                            <div class="gesture-info">
+                                <span class="cmd-title">RIGHT CLICK</span>
+                                <span class="cmd-desc">Pinch (Thumb + Middle)</span>
+                            </div>
+                        </div>
+
+                        <div class="gesture-item" id="gesture-THREE_FINGER">
+                            <div class="gesture-icon">
+                                <svg viewBox="0 0 24 24" class="hand-svg">
+                                    <path d="M12 2C6.5 2 2 6.5 2 12C2 17.5 6.5 22 12 22C17.5 22 22 17.5 22 12C22 6.5 17.5 2 12 2ZM8 17H6V7H8V17ZM13 17H11V7H13V17ZM18 17H16V7H18V17Z" fill="currentColor"/>
+                                </svg>
+                            </div>
+                            <div class="gesture-info">
+                                <span class="cmd-title">SCROLL</span>
+                                <span class="cmd-desc">Three fingers up / down</span>
+                            </div>
+                        </div>
+
+                        <div class="gesture-item" id="gesture-TWO_FINGER">
+                            <div class="gesture-icon">
+                                <svg viewBox="0 0 24 24" class="hand-svg">
+                                    <path d="M16 18H8V6H16V18ZM10 16H14V8H10V16Z" fill="currentColor"/>
+                                </svg>
+                            </div>
+                            <div class="gesture-info">
+                                <span class="cmd-title">VOLUME CONTROL</span>
+                                <span class="cmd-desc">Two fingers, up / down</span>
+                            </div>
+                        </div>
+
+                        <div class="gesture-item" id="gesture-OPEN_PALM">
+                            <div class="gesture-icon">
+                                <svg viewBox="0 0 24 24" class="hand-svg">
+                                    <path d="M12 2C6.5 2 2 6.5 2 12C2 17.5 6.5 22 12 22C17.5 22 22 17.5 22 12C22 6.5 17.5 2 12 2ZM8 15V9H16V15H8Z" fill="currentColor"/>
+                                </svg>
+                            </div>
+                            <div class="gesture-info">
+                                <span class="cmd-title">TRACK CONTROL</span>
+                                <span class="cmd-desc">Open palm, swipe horizontal</span>
+                            </div>
+                        </div>
+
+                        <div class="gesture-item" id="gesture-FIST">
+                            <div class="gesture-icon">
+                                <svg viewBox="0 0 24 24" class="hand-svg">
+                                    <path d="M12 2C6.5 2 2 6.5 2 12C2 17.5 6.5 22 12 22C17.5 22 22 17.5 22 12C22 6.5 17.5 2 12 2ZM15 15H9V9H15V15Z" fill="currentColor"/>
+                                </svg>
+                            </div>
+                            <div class="gesture-info">
+                                <span class="cmd-title">PLAY / PAUSE / MUTE</span>
+                                <span class="cmd-desc">Fist, held briefly</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+            
+        </main>
+
+        <!-- ================= BOTTOM ROW ================= -->
+        <footer class="hud-bottom-row">
+            
+            <!-- Voice Recognition panel -->
+            <div class="hud-panel glass-panel voice-prompt-panel">
+                <div class="voice-prompt-content">
+                    <button class="voice-mic-btn" id="mic-toggle">
+                        <svg viewBox="0 0 24 24" class="mic-svg">
+                            <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z" fill="currentColor"/>
+                        </svg>
+                    </button>
+                    <div class="prompt-text">
+                        <span class="primary-prompt">Say "Hello Jarvis"</span>
+                        <span class="secondary-prompt">to activate voice command</span>
+                        <canvas id="voice-waves-footer" class="mini-wave-canvas" width="160" height="20"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Activity log panel -->
+            <div class="hud-panel glass-panel activity-log-panel">
+                <div class="panel-header">
+                    <span class="panel-title">ACTIVITY LOG</span>
+                    <span class="panel-accent-bar"></span>
+                </div>
+                <div class="panel-content log-console" id="log-console">
+                    <!-- Logs dynamically appended here -->
+                </div>
+            </div>
+
+            <!-- Current task panel -->
+            <div class="hud-panel glass-panel current-task-panel">
+                <div class="panel-header">
+                    <span class="panel-title">CURRENT TASK</span>
+                    <span class="panel-accent-bar"></span>
+                </div>
+                <div class="panel-content task-content">
+                    <div class="task-radar-radar">
+                        <div class="radar-beam"></div>
+                    </div>
+                    <div class="task-info">
+                        <span id="task-status" class="task-status">Standby</span>
+                        <span id="task-detail" class="task-detail">Awaiting your command</span>
+                    </div>
+                </div>
+            </div>
+
+        </footer>
+
+        <!-- ================= BOTTOM NAVIGATION BAR ================= -->
+        <nav class="hud-nav-bar">
+            <button class="nav-item active" data-nav="dashboard">
+                <span class="nav-icon">📊</span>
+                <span class="nav-lbl">DASHBOARD</span>
+            </button>
+            <button class="nav-item" data-nav="apps">
+                <span class="nav-icon">🎛️</span>
+                <span class="nav-lbl">APPS</span>
+            </button>
+            <button class="nav-item" data-nav="files">
+                <span class="nav-icon">📂</span>
+                <span class="nav-lbl">FILES</span>
+            </button>
+            <button class="nav-item" data-nav="media">
+                <span class="nav-icon">▶️</span>
+                <span class="nav-lbl">MEDIA</span>
+            </button>
+            <button class="nav-item" data-nav="settings">
+                <span class="nav-icon">⚙️</span>
+                <span class="nav-lbl">SETTINGS</span>
+            </button>
+            
+            <div class="nav-spacer"></div>
+            
+            <button class="nav-item nav-power" id="btn-power">
+                <span class="nav-icon">🔌</span>
+            </button>
+        </nav>
+
+    </div>
+    
+    <!-- Audio Wave Helper for visuals -->
+    <script>
+        // Simple ambient waveforms for visual flair
+        function initAmbientWaves() {
+            // Header Wave
+            const canvasHeader = document.getElementById('header-wave');
+            const ctxHeader = canvasHeader.getContext('2d');
+            
+            // Voice Wave
+            const canvasVoice = document.getElementById('voice-wave');
+            const ctxVoice = canvasVoice.getContext('2d');
+
+            // Footer Wave
+            const canvasFooter = document.getElementById('voice-waves-footer');
+            const ctxFooter = canvasFooter.getContext('2d');
+            
+            let phase = 0;
+            
+            function animate() {
+                phase += 0.08;
+                
+                // Draw Header Wave (centered horizontal line with sine)
+                ctxHeader.clearRect(0, 0, canvasHeader.width, canvasHeader.height);
+                ctxHeader.strokeStyle = 'rgba(0, 229, 255, 0.7)';
+                ctxHeader.lineWidth = 1;
+                ctxHeader.beginPath();
+                for (let x = 0; x < canvasHeader.width; x++) {
+                    const y = canvasHeader.height / 2 + Math.sin(x * 0.05 + phase) * 8 * Math.sin(x * 0.005);
+                    if (x === 0) ctxHeader.moveTo(x, y);
+                    else ctxHeader.lineTo(x, y);
+                }
+                ctxHeader.stroke();
+
+                // Draw Voice Wave
+                ctxVoice.clearRect(0, 0, canvasVoice.width, canvasVoice.height);
+                ctxVoice.lineWidth = 1.5;
+                
+                // Draw 3 layers of wave
+                for(let i = 0; i < 3; i++) {
+                    ctxVoice.strokeStyle = i === 0 ? 'rgba(0, 229, 255, 0.8)' : (i === 1 ? 'rgba(0, 131, 176, 0.4)' : 'rgba(255, 255, 255, 0.2)');
+                    ctxVoice.beginPath();
+                    const amp = 10 + i * 5;
+                    const freq = 0.03 + i * 0.01;
+                    const offset = phase * (1 + i * 0.3);
+                    for (let x = 0; x < canvasVoice.width; x++) {
+                        const y = canvasVoice.height / 2 + Math.sin(x * freq + offset) * amp * Math.sin(x * 0.007);
+                        if (x === 0) ctxVoice.moveTo(x, y);
+                        else ctxVoice.lineTo(x, y);
+                    }
+                    ctxVoice.stroke();
+                }
+
+                // Draw Footer Wave
+                ctxFooter.clearRect(0, 0, canvasFooter.width, canvasFooter.height);
+                ctxFooter.strokeStyle = 'rgba(0, 229, 255, 0.5)';
+                ctxFooter.lineWidth = 1;
+                ctxFooter.beginPath();
+                for (let x = 0; x < canvasFooter.width; x++) {
+                    const y = canvasFooter.height / 2 + Math.sin(x * 0.1 - phase * 1.5) * 4 * Math.sin(x * 0.015);
+                    if (x === 0) ctxFooter.moveTo(x, y);
+                    else ctxFooter.lineTo(x, y);
+                }
+                ctxFooter.stroke();
+                
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+        initAmbientWaves();
+    </script>
+    <script src="app.js"></script>
+</body>
+</html>

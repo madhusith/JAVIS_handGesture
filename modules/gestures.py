@@ -68,9 +68,19 @@ def pinch_amount(landmarks):
     return max(0.0, min(1.0, 1.0 - normalized / PINCH_THRESHOLD))
 
 
-def classify(fingers, pinching):
+def pinch_middle_amount(landmarks):
+    """0 = fingers fully apart, 1 = fully pinched."""
+    scale = hand_scale(landmarks)
+    d = _dist(landmarks[THUMB_TIP], landmarks[MIDDLE_TIP])
+    normalized = d / scale
+    return max(0.0, min(1.0, 1.0 - normalized / PINCH_THRESHOLD))
+
+
+def classify(fingers, pinching, pinching_middle):
     if pinching:
         return "PINCH"
+    if pinching_middle:
+        return "PINCH_MIDDLE"
     total = sum(fingers)
     if total == 0:
         return "FIST"
@@ -80,6 +90,8 @@ def classify(fingers, pinching):
         return "POINT"
     if fingers == [0, 1, 1, 0, 0]:
         return "TWO_FINGER"
+    if fingers == [0, 1, 1, 1, 0]:
+        return "THREE_FINGER"
     return "UNKNOWN"
 
 
@@ -90,10 +102,13 @@ class GestureEngine:
     def __init__(self):
         self.smooth_pos = deque(maxlen=5)
         self.pinch_active = False
+        self.pinch_middle_active = False
         self.fist_hold_start = None
         self.fist_triggered = False
         self.volume_gesture_start_y = None
         self.last_volume_time = 0.0
+        self.scroll_gesture_start_y = None
+        self.last_scroll_time = 0.0
         self.swipe_start_x = None
         self.swipe_start_time = None
         self.last_swipe_time = 0.0
@@ -109,8 +124,11 @@ class GestureEngine:
             "pinch_down": False,
             "pinch_up": False,
             "pinch_held": False,
+            "pinch_middle_down": False,
+            "pinch_middle_up": False,
             "mute_toggle": False,
             "volume_delta": 0.0,
+            "scroll_delta": 0.0,
             "media": None,        # "next" | "prev"
             "dwell_progress": 0.0,
             "dwell_click": False,
@@ -124,12 +142,13 @@ class GestureEngine:
         handedness = hand["handedness"]
         fingers = fingers_up(landmarks, handedness)
         pinch = pinch_amount(landmarks) > 0.6
-        gesture = classify(fingers, pinch)
+        pinch_middle = pinch_middle_amount(landmarks) > 0.6
+        gesture = classify(fingers, pinch, pinch_middle)
         events["gesture"] = gesture
         self.current_gesture = gesture
 
-        # --- cursor tracking (index fingertip), active for POINT and PINCH ---
-        if gesture in ("POINT", "PINCH"):
+        # --- cursor tracking (index fingertip), active for POINT, PINCH, PINCH_MIDDLE ---
+        if gesture in ("POINT", "PINCH", "PINCH_MIDDLE"):
             x, y, _ = landmarks[INDEX_TIP]
             self.smooth_pos.append((x, y))
             avg_x = sum(p[0] for p in self.smooth_pos) / len(self.smooth_pos)
@@ -172,6 +191,14 @@ class GestureEngine:
             self.pinch_active = False
             events["pinch_up"] = True
 
+        # --- pinch middle edge detection -> right click ---
+        if gesture == "PINCH_MIDDLE" and not self.pinch_middle_active:
+            self.pinch_middle_active = True
+            events["pinch_middle_down"] = True
+        elif gesture != "PINCH_MIDDLE" and self.pinch_middle_active:
+            self.pinch_middle_active = False
+            events["pinch_middle_up"] = True
+
         # --- fist held ~0.35s -> mute toggle (fires once per fist) ---
         if gesture == "FIST":
             if self.fist_hold_start is None:
@@ -198,6 +225,22 @@ class GestureEngine:
                         self.last_volume_time = now
         else:
             self.volume_gesture_start_y = None
+
+        # --- three-finger vertical drag -> relative scroll change ---
+        if gesture == "THREE_FINGER":
+            _, y, _ = landmarks[INDEX_TIP]
+            if self.scroll_gesture_start_y is None:
+                self.scroll_gesture_start_y = y
+            else:
+                now = time.time()
+                if now - self.last_scroll_time > 0.08:
+                    delta = self.scroll_gesture_start_y - y  # moving up = positive
+                    if abs(delta) > 0.02:
+                        events["scroll_delta"] = delta * 40.0
+                        self.scroll_gesture_start_y = y
+                        self.last_scroll_time = now
+        else:
+            self.scroll_gesture_start_y = None
 
         # --- open palm fast horizontal swipe -> next/prev track ---
         if gesture == "OPEN_PALM":
@@ -228,9 +271,11 @@ class GestureEngine:
     def _reset_holds(self):
         self.smooth_pos.clear()
         self.pinch_active = False
+        self.pinch_middle_active = False
         self.fist_hold_start = None
         self.fist_triggered = False
         self.volume_gesture_start_y = None
+        self.scroll_gesture_start_y = None
         self.swipe_start_x = None
         self.current_gesture = "UNKNOWN"
         self.dwell_anchor = None

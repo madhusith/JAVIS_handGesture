@@ -1,23 +1,23 @@
 """All the sci-fi HUD visuals, isolated from tracking/control logic.
 
-Theme, layout, and every visual element live here -- restyle the whole app
-by editing this one file. Everything draws directly onto the BGR frame
-OpenCV gives you; no extra windowing system needed.
+Theme, layout, and every visual element live here. Draws directly onto a 1280x720 BGR frame.
 """
 import time
 import math
 import cv2
 import numpy as np
 
-APP_NAME = "THANUSHIKA'S J.A.R.V.I.S."
-APP_SUBTITLE = "GESTURE INTERFACE // v1.0"
+APP_NAME = "JAVIS"
+APP_SUBTITLE = "INTELLIGENT ASSISTANT"
+APP_VERSION = "v2.0.1"
 
 THEME = {
-    "primary": (255, 220, 0),        # cyan  (BGR)
+    "primary": (255, 229, 0),        # Cyan (BGR)
     "primary_bright": (255, 255, 120),
-    "accent": (0, 165, 255),         # amber/orange
+    "accent": (0, 165, 255),         # Amber/Orange
     "danger": (60, 60, 255),
-    "bg_panel": (35, 20, 5),
+    "success": (100, 255, 0),
+    "bg_panel": (35, 20, 5),         # Translucent BGR dark blue/gray
     "text": (255, 255, 255),
     "dim": (140, 110, 40),
 }
@@ -155,98 +155,216 @@ def draw_scanlines(frame, spacing=4, alpha=0.04):
     _overlay_alpha(frame, overlay, alpha)
 
 
-# ------------------------------------------------------------- mini radar
-def draw_radar(frame, origin, radius=44):
+# ------------------------------------------------------------- drawing helpers
+def draw_panel_border(frame, top_left, bottom_right, title=""):
+    """Draws a sci-fi panel container with corner notches and glowing borders."""
     overlay = frame.copy()
-    for frac in (1.0, 0.66, 0.33):
-        cv2.circle(overlay, origin, int(radius * frac), THEME["primary"], 1, cv2.LINE_AA)
-    cv2.line(overlay, (origin[0] - radius, origin[1]), (origin[0] + radius, origin[1]),
-              THEME["primary"], 1, cv2.LINE_AA)
-    cv2.line(overlay, (origin[0], origin[1] - radius), (origin[0], origin[1] + radius),
-              THEME["primary"], 1, cv2.LINE_AA)
-    _overlay_alpha(frame, overlay, 0.7)
-
-    angle = math.radians((time.time() * 120) % 360)
-    x2 = int(origin[0] + radius * math.cos(angle))
-    y2 = int(origin[1] + radius * math.sin(angle))
-    sweep = frame.copy()
-    cv2.line(sweep, origin, (x2, y2), THEME["primary_bright"], 2, cv2.LINE_AA)
-    _overlay_alpha(frame, sweep, 0.9)
-    cv2.putText(frame, "SCAN", (origin[0] - 18, origin[1] + radius + 16),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.35, THEME["dim"], 1, cv2.LINE_AA)
-
-
-# ------------------------------------------------------------- volume bar
-def draw_volume_bar(frame, x, y, width, height, volume, muted, segments=10):
-    seg_w = width // segments
-    filled = int((volume / 100) * segments)
-    for i in range(segments):
-        sx = x + i * seg_w
-        if muted:
-            color = THEME["danger"]
-        else:
-            color = THEME["primary_bright"] if i < filled else (60, 60, 60)
-        cv2.rectangle(frame, (sx, y), (sx + seg_w - 3, y + height), color, -1)
-
-
-# ------------------------------------------------------------- telemetry
-def draw_telemetry(frame, hand):
-    h, w = frame.shape[:2]
-    lines = []
-    if hand:
-        x, y, _ = hand["landmarks"][8]
-        lines.append(f"IDX_X   {x:.3f}")
-        lines.append(f"IDX_Y   {y:.3f}")
-        lines.append(f"HAND    {hand['handedness'].upper()}")
-        lines.append("LOCK    TARGET")
-    else:
-        lines.append("LOCK    NONE")
-        lines.append("STANDBY")
-
-    panel_w = 168
-    panel_x = w - panel_w - 14
-    panel_h = 22 * len(lines) + 16
-    overlay = frame.copy()
-    cv2.rectangle(overlay, (panel_x, 40), (panel_x + panel_w, 40 + panel_h), THEME["bg_panel"], -1)
+    cv2.rectangle(overlay, top_left, bottom_right, THEME["bg_panel"], -1)
     _overlay_alpha(frame, overlay, 0.45)
-    cv2.rectangle(frame, (panel_x, 40), (panel_x + panel_w, 40 + panel_h), THEME["primary"], 1, cv2.LINE_AA)
-    for i, line in enumerate(lines):
-        cv2.putText(frame, line, (panel_x + 10, 62 + i * 22),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.42, THEME["primary_bright"], 1, cv2.LINE_AA)
+
+    # Panel border
+    cv2.rectangle(frame, top_left, bottom_right, THEME["primary"], 1, cv2.LINE_AA)
+    
+    # Bottom accent notch
+    bx, by = bottom_right
+    tx, ty = top_left
+    cv2.line(frame, (bx - 20, by), (bx, by), THEME["primary"], 2, cv2.LINE_AA)
+    cv2.line(frame, (bx, by - 20), (bx, by), THEME["primary"], 2, cv2.LINE_AA)
+
+    # Title
+    if title:
+        cv2.putText(frame, title, (tx + 10, ty + 18), cv2.FONT_HERSHEY_SIMPLEX, 0.38, THEME["text"], 1, cv2.LINE_AA)
+        cv2.line(frame, (tx + 10, ty + 24), (tx + 50, ty + 24), THEME["primary"], 1, cv2.LINE_AA)
 
 
-# ----------------------------------------------------------------- panel
-def draw_hud_panel(frame, gesture, mode, volume, muted, fps):
-    h, w = frame.shape[:2]
-    panel_w, panel_h = 340, 150
-    overlay = frame.copy()
-    cv2.rectangle(overlay, (0, 0), (panel_w, panel_h), THEME["bg_panel"], -1)
-    _overlay_alpha(frame, overlay, 0.5)
-    cv2.rectangle(frame, (0, 0), (panel_w, panel_h), THEME["primary"], 1, cv2.LINE_AA)
-    cv2.line(frame, (0, 40), (panel_w, 40), THEME["dim"], 1, cv2.LINE_AA)
+# ------------------------------------------------------------- MAIN HUD DRAWING
+def draw_dashboard(display_frame, gesture, mode, cpu, ram, disk, volume, muted, fps, logs, task_status, task_detail):
+    t = time.time()
+    
+    # 1. TOP HEADER
+    # Dividing line
+    cv2.line(display_frame, (0, 60), (1280, 60), THEME["primary"], 1, cv2.LINE_AA)
+    
+    # Left Text
+    cv2.putText(display_frame, APP_NAME, (20, 36), cv2.FONT_HERSHEY_SIMPLEX, 0.8, THEME["primary_bright"], 2, cv2.LINE_AA)
+    cv2.putText(display_frame, APP_VERSION, (128, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.38, THEME["primary"], 1, cv2.LINE_AA)
+    cv2.putText(display_frame, APP_SUBTITLE, (20, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.34, THEME["dim"], 1, cv2.LINE_AA)
+    
+    # Center Listening Waveform
+    center_x = 640
+    cv2.putText(display_frame, "Listening...", (center_x - 30, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.35, THEME["primary"], 1, cv2.LINE_AA)
+    # Sine wave
+    points = []
+    for dx in range(-120, 120, 2):
+        x = center_x + dx
+        y = int(32 + Math_sine_wave(dx, t))
+        points.append((x, y))
+    for i in range(len(points) - 1):
+        cv2.line(display_frame, points[i], points[i+1], THEME["primary"], 1, cv2.LINE_AA)
+        
+    # Right Clock & Date
+    now_str = time.strftime("%I:%M:%S %p")
+    date_str = time.strftime("%A, %d %B %Y")
+    cv2.putText(display_frame, now_str, (1020, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.55, THEME["primary_bright"], 2, cv2.LINE_AA)
+    cv2.putText(display_frame, date_str, (1020, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.34, THEME["dim"], 1, cv2.LINE_AA)
+    
+    # Power Button
+    p_center = (1238, 32)
+    cv2.circle(display_frame, p_center, 12, THEME["primary"], 1, cv2.LINE_AA)
+    cv2.ellipse(display_frame, p_center, (16, 16), 0, (t * 80) % 360, ((t * 80) % 360) + 270, THEME["primary_bright"], 1, cv2.LINE_AA)
+    cv2.circle(display_frame, p_center, 4, THEME["success"] if is_port_connected() else THEME["primary"], -1, cv2.LINE_AA)
+    
+    # 2. LEFT SIDEBAR PANELS
+    # Panel 1: SYSTEM OVERVIEW (y: 70 to 200)
+    draw_panel_border(display_frame, (15, 70), (295, 200), "SYSTEM OVERVIEW")
+    
+    # CPU, RAM, Disk Dials
+    dials = [
+        ("CPU", cpu, 60),
+        ("RAM", ram, 155),
+        ("DISK", disk, 250)
+    ]
+    for label, val, cx in dials:
+        cy = 145
+        r = 24
+        # Bg circle
+        cv2.circle(display_frame, (cx, cy), r, (60, 45, 15), 3, cv2.LINE_AA)
+        # Progress Arc
+        cv2.ellipse(display_frame, (cx, cy), (r, r), -90, 0, int(360 * val / 100), THEME["primary_bright"], 3, cv2.LINE_AA)
+        # Value Text
+        cv2.putText(display_frame, f"{int(val)}%", (cx - 16, cy + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.35, THEME["text"], 1, cv2.LINE_AA)
+        # Label below
+        cv2.putText(display_frame, label, (cx - 12, cy + 42), cv2.FONT_HERSHEY_SIMPLEX, 0.35, THEME["dim"], 1, cv2.LINE_AA)
 
-    cv2.putText(frame, APP_NAME, (14, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
-                THEME["primary_bright"], 1, cv2.LINE_AA)
-    cv2.putText(frame, APP_SUBTITLE, (14, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.34,
-                THEME["dim"], 1, cv2.LINE_AA)
+    # Panel 2: VOICE STATUS (y: 215 to 305)
+    draw_panel_border(display_frame, (15, 215), (295, 305), "VOICE STATUS")
+    # Sine wave animation inside Voice Status
+    for layer in range(2):
+        v_points = []
+        for lx in range(30, 280, 3):
+            ly = int(260 + math.sin(lx * (0.04 + layer*0.01) + t*5) * (10 - layer*4))
+            v_points.append((lx, ly))
+        color = THEME["primary"] if layer == 0 else THEME["dim"]
+        for i in range(len(v_points) - 1):
+            cv2.line(display_frame, v_points[i], v_points[i+1], color, 1, cv2.LINE_AA)
+    # Green pulse active dot
+    cv2.circle(display_frame, (35, 232), 4, THEME["success"], -1, cv2.LINE_AA)
+    cv2.putText(display_frame, "Active", (46, 236), cv2.FONT_HERSHEY_SIMPLEX, 0.35, THEME["dim"], 1, cv2.LINE_AA)
 
-    cv2.putText(frame, f"GESTURE : {gesture}", (14, 62),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, THEME["text"], 1, cv2.LINE_AA)
-    cv2.putText(frame, f"MODE    : {mode}", (14, 84),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, THEME["text"], 1, cv2.LINE_AA)
+    # Panel 3: ASSISTANT STATUS (y: 320 to 455)
+    draw_panel_border(display_frame, (15, 320), (295, 455), "ASSISTANT STATUS")
+    ac_center = (155, 395)
+    # Dashed rotating rings
+    cv2.ellipse(display_frame, ac_center, (35, 35), 0, (t * -90) % 360, ((t * -90) % 360) + 120, THEME["primary"], 1, cv2.LINE_AA)
+    cv2.ellipse(display_frame, ac_center, (35, 35), 0, ((t * -90) % 360) + 180, ((t * -90) % 360) + 300, THEME["primary"], 1, cv2.LINE_AA)
+    cv2.ellipse(display_frame, ac_center, (26, 26), 0, (t * 140) % 360, ((t * 140) % 360) + 260, THEME["accent"], 1, cv2.LINE_AA)
+    cv2.circle(display_frame, ac_center, 18, THEME["primary"], 1, cv2.LINE_AA)
+    cv2.putText(display_frame, "JAVIS", (ac_center[0] - 20, ac_center[1] - 2), cv2.FONT_HERSHEY_SIMPLEX, 0.38, THEME["primary_bright"], 1, cv2.LINE_AA)
+    cv2.putText(display_frame, "ONLINE", (ac_center[0] - 22, ac_center[1] + 10), cv2.FONT_HERSHEY_SIMPLEX, 0.32, THEME["primary"], 1, cv2.LINE_AA)
 
-    cv2.putText(frame, "VOLUME  :", (14, 106),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, THEME["text"], 1, cv2.LINE_AA)
-    draw_volume_bar(frame, 118, 96, 170, 12, volume, muted)
-    if muted:
-        cv2.putText(frame, "MUTED", (118, 128), cv2.FONT_HERSHEY_SIMPLEX, 0.4,
-                    THEME["danger"], 1, cv2.LINE_AA)
-    else:
-        cv2.putText(frame, f"{volume}%", (118, 128), cv2.FONT_HERSHEY_SIMPLEX, 0.4,
-                    THEME["dim"], 1, cv2.LINE_AA)
+    # Panel 4: QUICK ACCESS (y: 470 to 595)
+    draw_panel_border(display_frame, (15, 470), (295, 595), "QUICK ACCESS")
+    quick_items = ["Browser", "Code Editor", "Terminal", "Settings"]
+    for idx, item in enumerate(quick_items):
+        iy = 506 + idx * 26
+        # Draw small boxes
+        cv2.rectangle(display_frame, (30, iy - 12), (280, iy + 10), (55, 35, 10), -1)
+        cv2.rectangle(display_frame, (30, iy - 12), (280, iy + 10), THEME["primary"], 1, cv2.LINE_AA)
+        cv2.putText(display_frame, item, (42, iy + 2), cv2.FONT_HERSHEY_SIMPLEX, 0.36, THEME["text"], 1, cv2.LINE_AA)
+        cv2.circle(display_frame, (265, iy - 1), 3, THEME["primary"], -1, cv2.LINE_AA)
 
-    cv2.putText(frame, f"FPS: {fps:.0f}", (14, 142),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.4, THEME["primary_bright"], 1, cv2.LINE_AA)
+    # 3. RIGHT SIDEBAR PANEL: GESTURE COMMANDS (y: 70 to 595)
+    draw_panel_border(display_frame, (985, 70), (1265, 595), "GESTURE COMMANDS")
+    gestures_list = [
+        ("MOVE CURSOR", "Point index finger", "POINT"),
+        ("LEFT CLICK", "Pinch (Thumb + Index)", "PINCH"),
+        ("RIGHT CLICK", "Pinch (Thumb + Middle)", "PINCH_MIDDLE"),
+        ("VOLUME UP/DOWN", "Two fingers up/down", "TWO_FINGER"),
+        ("SCROLL VIEW", "Three fingers up/down", "THREE_FINGER"),
+        ("PLAY / PAUSE", "Make a fist", "FIST"),
+        ("SKIP TRACK", "Open palm swipe left/right", "OPEN_PALM")
+    ]
+    for idx, (cmd_title, cmd_desc, g_name) in enumerate(gestures_list):
+        iy = 125 + idx * 68
+        is_active = (g_name == gesture)
+        
+        # Highlight Background if active
+        if is_active:
+            overlay = display_frame.copy()
+            cv2.rectangle(overlay, (995, iy - 24), (1255, iy + 36), THEME["primary"], -1)
+            _overlay_alpha(display_frame, overlay, 0.22)
+            cv2.rectangle(display_frame, (995, iy - 24), (1255, iy + 36), THEME["primary"], 1, cv2.LINE_AA)
+            color_title = THEME["primary_bright"]
+            color_desc = THEME["text"]
+        else:
+            cv2.rectangle(display_frame, (995, iy - 24), (1255, iy + 36), (40, 25, 8), -1)
+            cv2.rectangle(display_frame, (995, iy - 24), (1255, iy + 36), (60, 40, 15), 1, cv2.LINE_AA)
+            color_title = THEME["text"]
+            color_desc = THEME["dim"]
+            
+        # Draw dynamic status dot
+        dot_color = THEME["success"] if is_active else THEME["dim"]
+        cv2.circle(display_frame, (1012, iy + 6), 4, dot_color, -1, cv2.LINE_AA)
+        
+        cv2.putText(display_frame, cmd_title, (1026, iy + 2), cv2.FONT_HERSHEY_SIMPLEX, 0.38, color_title, 1, cv2.LINE_AA)
+        cv2.putText(display_frame, cmd_desc, (1026, iy + 22), cv2.FONT_HERSHEY_SIMPLEX, 0.32, color_desc, 1, cv2.LINE_AA)
+
+    # 4. BOTTOM PANEL
+    # Panel 1: VOICE PROMPT (y: 610 to 665)
+    draw_panel_border(display_frame, (15, 610), (295, 665))
+    # Mic icon
+    mic_center = (40, 638)
+    cv2.circle(display_frame, mic_center, 6, THEME["primary_bright"], -1, cv2.LINE_AA)
+    cv2.line(display_frame, (mic_center[0], mic_center[1]+6), (mic_center[0], mic_center[1]+12), THEME["primary"], 2, cv2.LINE_AA)
+    cv2.line(display_frame, (mic_center[0]-8, mic_center[1]+12), (mic_center[0]+8, mic_center[1]+12), THEME["primary"], 2, cv2.LINE_AA)
+    
+    cv2.putText(display_frame, "Say \"Hello Jarvis\"", (65, 630), cv2.FONT_HERSHEY_SIMPLEX, 0.38, THEME["primary_bright"], 1, cv2.LINE_AA)
+    cv2.putText(display_frame, "to activate voice command", (65, 648), cv2.FONT_HERSHEY_SIMPLEX, 0.32, THEME["dim"], 1, cv2.LINE_AA)
+
+    # Panel 2: ACTIVITY LOG (y: 455 to 665, centered horizontal)
+    draw_panel_border(display_frame, (310, 455), (970, 665), "ACTIVITY LOG")
+    # Display lines of logs
+    for idx, log in enumerate(list(logs)[-5:]):  # Display last 5 logs
+        ly = 502 + idx * 30
+        cv2.putText(display_frame, log, (330, ly), cv2.FONT_HERSHEY_SIMPLEX, 0.36, THEME["primary"], 1, cv2.LINE_AA)
+
+    # Panel 3: CURRENT TASK (y: 610 to 665)
+    draw_panel_border(display_frame, (985, 610), (1265, 665), "CURRENT TASK")
+    # Radar Sweep icon
+    r_center = (1020, 638)
+    cv2.circle(display_frame, r_center, 14, THEME["primary"], 1, cv2.LINE_AA)
+    r_angle = math.radians((t * 120) % 360)
+    rx = int(r_center[0] + 14 * math.cos(r_angle))
+    ry = int(r_center[1] + 14 * math.sin(r_angle))
+    cv2.line(display_frame, r_center, (rx, ry), THEME["primary_bright"], 2, cv2.LINE_AA)
+    
+    cv2.putText(display_frame, task_status, (1048, 631), cv2.FONT_HERSHEY_SIMPLEX, 0.38, THEME["primary_bright"], 1, cv2.LINE_AA)
+    cv2.putText(display_frame, task_detail, (1048, 649), cv2.FONT_HERSHEY_SIMPLEX, 0.32, THEME["dim"], 1, cv2.LINE_AA)
+
+    # 5. FOOTER NAVIGATION
+    cv2.line(display_frame, (0, 678), (1280, 678), THEME["dim"], 1, cv2.LINE_AA)
+    nav_tabs = ["DASHBOARD", "APPS", "FILES", "MEDIA", "SETTINGS"]
+    for idx, tab in enumerate(nav_tabs):
+        tx = 100 + idx * 180
+        cv2.putText(display_frame, tab, (tx, 706), cv2.FONT_HERSHEY_SIMPLEX, 0.42, THEME["primary_bright"] if idx == 0 else THEME["dim"], 1, cv2.LINE_AA)
+        if idx == 0:  # Dashboard active underline notch
+            cv2.line(display_frame, (tx - 10, 715), (tx + 100, 715), THEME["primary"], 2, cv2.LINE_AA)
+    
+    # Power off plug logo in footer
+    cv2.putText(display_frame, "[ POWER ]", (1160, 706), cv2.FONT_HERSHEY_SIMPLEX, 0.4, THEME["danger"], 1, cv2.LINE_AA)
+
+    # Add overlay telemetry text info
+    cv2.putText(display_frame, f"FPS: {fps:.0f}", (315, 452), cv2.FONT_HERSHEY_SIMPLEX, 0.35, THEME["primary_bright"], 1, cv2.LINE_AA)
+
+
+# -------------------------------------------------------------- Wave generator helper
+def Math_sine_wave(dx, time_val):
+    return math.sin(dx * 0.05 + time_val * 6) * 6 * math.sin(dx * 0.006)
+
+
+# ------------------------------------------------------------- Connection dummy helper
+def is_port_connected():
+    return True
 
 
 # -------------------------------------------------------------- boot seq
